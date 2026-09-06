@@ -53,33 +53,38 @@ async def analyze_youtube(body: AnalyzeRequest):
 
 @router.get("/test-download")
 async def test_download():
-    import yt_dlp
-    import tempfile
-    import os
+    import httpx
 
-    url = "https://www.youtube.com/shorts/5MgBikgcWnY"
-    out_dir = tempfile.mkdtemp()
+    video_url = "https://www.youtube.com/shorts/XLre23czIk8"
+    
+    apis = [
+        f"https://yt-download.org/api/widget/mp4/?url={video_url}",
+        f"https://loader.to/api/button/?url={video_url}&f=mp4",
+        f"https://co.wuk.sh/api/json",  # cobalt API
+    ]
 
     try:
-        ydl_opts = {
-            "format": "best[ext=mp4]/best",
-            "outtmpl": f"{out_dir}/%(id)s.%(ext)s",
-            "quiet": True,
-            "noplaylist": True,
-        }
-
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-
-        files = os.listdir(out_dir)
-        size = os.path.getsize(f"{out_dir}/{files[0]}") if files else 0
-
-        return {
-            "status": "ok",
-            "title": info.get("title"),
-            "duration": info.get("duration"),
-            "size_mb": round(size / (1024*1024), 2),
-        }
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+            
+            # Try cobalt first -- best open API for this
+            r = await client.post(
+                "https://co.wuk.sh/api/json",
+                json={"url": video_url, "vQuality": "720"},
+                headers={"Accept": "application/json", "Content-Type": "application/json"}
+            )
+            if r.status_code == 200:
+                data = r.json()
+                return {
+                    "status": "ok",
+                    "source": "cobalt",
+                    "data": data
+                }
+            
+            return {
+                "status": "error",
+                "cobalt_status": r.status_code,
+                "cobalt_response": r.text[:300]
+            }
 
     except Exception as e:
         return {"status": "error", "error": str(e)}
