@@ -68,9 +68,12 @@ async def test_download():
             
             # Try cobalt first -- best open API for this
             r = await client.post(
-                "https://co.wuk.sh/api/json",
-                json={"url": video_url, "vQuality": "720"},
-                headers={"Accept": "application/json", "Content-Type": "application/json"}
+                "https://api.cobalt.tools/",
+                json={"url": video_url, "videoQuality": "720"},
+                headers={
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                }
             )
             if r.status_code == 200:
                 data = r.json()
